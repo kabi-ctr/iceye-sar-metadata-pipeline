@@ -1,0 +1,8 @@
+version: 2
+
+sources:
+  - name: iceye
+    schema: main
+    tables:
+     - name: scenes
+      
