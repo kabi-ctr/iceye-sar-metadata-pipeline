@@ -3,32 +3,61 @@ import json
 import httpx
 from datetime import date
 
-today = date.today().isoformat()  # Get the current date in ISO format
-url = "https://iceye-open-data-catalog.s3.amazonaws.com/collections/iceye-sar.json"
+COLLECTION_URL = (
+    "https://iceye-open-data-catalog.s3.amazonaws.com/"
+    "collections/iceye-sar.json"
+)
 
-response = httpx.get(url)
-response.raise_for_status()  # Check for request errors
 
-output_dir = Path('data/raw')/today
-output_dir.mkdir(parents=True, exist_ok=True)  # Create the directory if it doesn't exist
+def extract_scenes(limit=5):
+    today = date.today().isoformat()
+    output_dir = Path("data/raw") / today
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-data = response.json()
-count = 0
-for i in range(len(data.get('links'))):
-    #only print the first 5 links with rel='item' there are first few links with rel='self' and rel='collection' which are not needed
-    if count < 5:
-        if data.get('links')[i].get('rel') == 'item' and '/stac-items/summary/' not in data.get('links')[i].get('href'):
-            a = data.get('links')[i].get('href')
-            response = httpx.get(a)
-            response.raise_for_status()  # Check for request errors
-            new_data = response.json()
-            with open(f'{output_dir}/ICEYE_SCENE{count}.json', 'w', encoding ='utf-8') as f:
-                json.dump(new_data, f, indent=4)
-                print(f'ICEYE_SCENE{count}.json')
-    
-            
-            count = count + 1
-    else:
-        print("Ingestion data: ",today)
-        break
+    count = 0
 
+    with httpx.Client(timeout=30.0) as client:
+        # Get the ICEYE collection document
+        response = client.get(COLLECTION_URL)
+        response.raise_for_status()
+        collection = response.json()
+
+        # Find individual scene links
+        item_links = [
+            link for link in collection.get("links", [])
+            if link.get("rel") == "item"
+            and "/stac-items/summary/" not in link.get("href", "")
+        ]
+
+        for link in item_links[:limit]:
+            scene_url = link.get("href")
+
+            if not scene_url:
+                continue
+
+            response = client.get(scene_url)
+            response.raise_for_status()
+            scene_data = response.json()
+
+            scene_id = scene_data.get("id")
+
+            if not scene_id:
+                print("Skipping scene without an ID")
+                continue
+
+            output_file = output_dir / f"{scene_id}.json"
+
+            with open(output_file, "w", encoding="utf-8") as file:
+                json.dump(scene_data, file, indent=4)
+
+            print(f"Saved: {output_file}")
+            count += 1
+
+    print(f"\nIngestion date: {today}")
+    print(f"Scenes downloaded: {count}")
+
+    return count
+
+
+if __name__ == "__main__":
+    extract_scenes()

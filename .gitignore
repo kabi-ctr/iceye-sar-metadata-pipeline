@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Database
+database/
+*.db
+*.duckdb
+
+# Raw downloaded data
+data/raw/
+
+# dbt generated files
+iceye_dbt/target/
+iceye_dbt/logs/
+iceye_dbt/dbt_packages/
+
+# Logs
+logs/
+*.log

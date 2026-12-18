@@ -1,66 +1,67 @@
 import duckdb
 from pathlib import Path
-from transform import get_cleaned_data
 
-Path('database').mkdir(parents=True, exist_ok=True)
 
-conn = duckdb.connect('database/iceye.db')
+def load_to_database(cleaned_data):
+    Path("database").mkdir(parents=True, exist_ok=True)
 
-conn.execute('''
-CREATE TABLE IF NOT EXISTS scenes (
-    id TEXT PRIMARY KEY,
-    acquisition_datetime TIMESTAMP,
-    created_datetime TIMESTAMP,
-    platform TEXT,
-    constellation TEXT,
-    instrument_mode TEXT,
-    frequency_band TEXT,
-    available_products TEXT[],
-    polarization TEXT[],
-    orbit_state TEXT,
-    latitude DOUBLE,
-    longitude DOUBLE
-)
-''')
+    conn = duckdb.connect("database/iceye.db")
 
-# print(conn.execute("DESCRIBE scenes").fetchdf())
+    try:
+        conn.execute("""
+        CREATE TABLE IF NOT EXISTS scenes (
+            id TEXT PRIMARY KEY,
+            acquisition_datetime TIMESTAMP,
+            created_datetime TIMESTAMP,
+            platform TEXT,
+            constellation TEXT,
+            instrument_mode TEXT,
+            frequency_band TEXT,
+            available_products TEXT[],
+            polarization TEXT[],
+            orbit_state TEXT,
+            latitude DOUBLE,
+            longitude DOUBLE
+        )
+        """)
 
-cleaned_data = get_cleaned_data()
-for record in cleaned_data:
-    conn.execute('''
-    INSERT OR REPLACE INTO scenes (
-        id, acquisition_datetime, created_datetime, platform, constellation,
-        instrument_mode, frequency_band, available_products, polarization,
-        orbit_state, latitude, longitude
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''', (
-        record['id'],
-        record['acquisition_datetime'],
-        record['created_datetime'],
-        record['platform'],
-        record['constellation'],
-        record['instrument_mode'],
-        record['frequency_band'],
-        record['available_products'],
-        record['polarization'],
-        record['orbit_state'],
-        record['latitude'],
-        record['longitude']
-    ))
-conn.commit()
+        for record in cleaned_data:
+            conn.execute("""
+            INSERT OR REPLACE INTO scenes (
+                id, acquisition_datetime, created_datetime,
+                platform, constellation, instrument_mode,
+                frequency_band, available_products, polarization,
+                orbit_state, latitude, longitude
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                record["id"],
+                record["acquisition_datetime"],
+                record["created_datetime"],
+                record["platform"],
+                record["constellation"],
+                record["instrument_mode"],
+                record["frequency_band"],
+                record["available_products"],
+                record["polarization"],
+                record["orbit_state"],
+                record["latitude"],
+                record["longitude"]
+            ))
 
-result = conn.execute("""
-    SELECT id, platform, acquisition_datetime
-    FROM scenes
-    ORDER BY acquisition_datetime
-""").fetchdf()
+        conn.commit()
 
-print(result)
-print("Total scenes in database:", 
-      conn.execute("SELECT COUNT(*) FROM scenes").fetchone()[0])
+        total = conn.execute(
+            "SELECT COUNT(*) FROM scenes"
+        ).fetchone()[0]
 
-conn.execute("SELECT COUNT(*) FROM scenes")
-result = conn.fetchall()
-print(result)
+        print(f"Total scenes in database: {total}")
 
-conn.close()
+    finally:
+        conn.close()
+
+
+if __name__ == "__main__":
+    from transform import get_cleaned_data
+
+    cleaned_data = get_cleaned_data()
+    load_to_database(cleaned_data)

@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: stg_iceye_scenes
+    description: "Cleaned staging model containing ICEYE SAR scene metadata."
+
+    columns:
+      - name: scene_id
+        description: "Unique identifier for each ICEYE scene."
+        data_tests:
+          - unique
+          - not_null
+
+      - name: platform
+        description: "ICEYE satellite platform."
+        data_tests:
+          - not_null
